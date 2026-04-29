@@ -9,8 +9,7 @@ package org.opendaylight.gnmi.southbound.schema.yangstore.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.Optional;
-import java.util.concurrent.Executors;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +17,8 @@ import org.opendaylight.gnmi.southbound.timeout.TimeoutUtils;
 import org.opendaylight.mdsal.binding.dom.adapter.test.AbstractConcurrentDataBrokerTest;
 
 class YangDataStoreServiceImplTest extends AbstractConcurrentDataBrokerTest {
+    private YangDataStoreServiceImpl service;
+
     YangDataStoreServiceImplTest() {
         super(true);
     }
@@ -25,22 +26,36 @@ class YangDataStoreServiceImplTest extends AbstractConcurrentDataBrokerTest {
     @BeforeEach
     void before() throws Exception {
         setup();
+        service = new YangDataStoreServiceImpl(getDataBroker());
     }
 
     /**
-     * The name lookup does not need the given executor, which may have all its threads blocked on the result. Here it
-     * runs nothing, as it is shut down.
+     * Nothing is stored, not even the gnmi-yang-models container, the name lookup returns an empty list.
      */
     @Test
-    void readByNameWithoutExecutorTest() throws Exception {
-        final var executor = Executors.newSingleThreadExecutor();
-        executor.shutdown();
-        final var service = new YangDataStoreServiceImpl(getDataBroker(), executor);
+    void emptyTest() throws Exception {
+        assertEquals(List.of(), readVersions("foo"));
+    }
+
+    /**
+     * foo is stored at 1.0.0 and 2.0.0 and bar at 1.0.0, the name lookup returns both versions of foo only.
+     */
+    @Test
+    void allVersionsTest() throws Exception {
         service.addYangModel("foo", "1.0.0", "module foo {}").get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS,
             TimeUnit.MILLISECONDS);
+        service.addYangModel("foo", "2.0.0", "module foo {}").get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS,
+            TimeUnit.MILLISECONDS);
+        service.addYangModel("bar", "1.0.0", "module bar {}").get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS,
+            TimeUnit.MILLISECONDS);
 
-        assertEquals(Optional.of("1.0.0"), service.readYangModel("foo")
-            .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
-            .map(model -> model.getVersion().getValue()));
+        assertEquals(List.of("1.0.0", "2.0.0"), readVersions("foo"));
+    }
+
+    private List<String> readVersions(final String name) throws Exception {
+        return service.readYangModel(name).get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).stream()
+            .map(model -> model.getVersion().getValue())
+            .sorted()
+            .toList();
     }
 }
