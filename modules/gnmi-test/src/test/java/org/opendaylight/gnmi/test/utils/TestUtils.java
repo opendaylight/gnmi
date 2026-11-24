@@ -7,11 +7,14 @@
  */
 package org.opendaylight.gnmi.test.utils;
 
+import static java.util.Objects.requireNonNull;
+
 import com.google.common.io.CharStreams;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.StringReader;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -67,5 +70,22 @@ public final class TestUtils {
 
     public static String readFile(final String filePath) throws IOException {
         return IOUtils.toString(Path.of(filePath).toUri(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Returns the file system path of a test resource.
+     *
+     * @param resource absolute resource name, starting with {@code /}, e.g. {@code /json/initData}
+     * @return file system path of the resource
+     * @throws NullPointerException if the resource does not exist
+     */
+    public static Path resourcePath(final String resource) {
+        final var url = requireNonNull(TestUtils.class.getResource(resource),
+            () -> "Test resource not found: " + resource);
+        try {
+            return Path.of(url.toURI());
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid test resource URL: " + url, e);
+        }
     }
 }
