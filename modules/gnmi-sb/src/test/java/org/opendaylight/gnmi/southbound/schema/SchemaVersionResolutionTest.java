@@ -12,7 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.common.base.Throwables;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,8 +26,12 @@ import org.opendaylight.gnmi.southbound.schema.loader.api.YangLoadException;
 import org.opendaylight.gnmi.southbound.schema.loader.impl.ByClassPathYangLoaderService;
 import org.opendaylight.yang.svc.v1.http.openconfig.net.yang.openconfig.ext.rev200616.YangModuleInfoImpl;
 import org.opendaylight.yangtools.yang.model.api.EffectiveModelContext;
+import org.opendaylight.yangtools.yang.model.spi.source.YangTextToIRSourceTransformer;
+import org.opendaylight.yangtools.yang.model.spi.source.YinTextToDOMSourceTransformer;
 import org.opendaylight.yangtools.yang.parser.ri.DefaultYangParserFactory;
+import org.opendaylight.yangtools.yang.parser.spi.ParserExtension;
 import org.opendaylight.yangtools.yang.source.ir.DefaultYangTextToIRSourceTransformer;
+import org.opendaylight.yangtools.yang.xpath.api.YangXPathParserFactory;
 
 /**
  * Tests which stored version of a model is used when the device requests a version that is not stored exactly.
@@ -444,6 +451,53 @@ class SchemaVersionResolutionTest {
     }
 
     /**
+     * The test model 1.0.0 is requested by its revision and imports dependency without a version, dependency is stored
+     * at 1.0.0 and 2.0.0, and 2.0.0 does not build. The revision is resolved, dependencies are read in two attempts
+     * and the schema is built, but each stored model is parsed once. The parser building the schema context uses
+     * the counting transformer too, so its parses are counted.
+     */
+    @Test
+    void parseOnceTest() throws SchemaException {
+        store.addYangModel(MODEL, "1.0.0", ocModel("1.0.0", "2020-01-01", "import dependency { prefix d; }"));
+        storeDependency("1.0.0");
+        storeBrokenDependency("2.0.0");
+        final var parses = new HashMap<String, Integer>();
+
+        final var context = countingSchemaContextHolder(parses).getSchemaContext(List.of(revision("2020-01-01")));
+
+        final var dependency = context.findModules("dependency").iterator().next();
+        assertEquals("1.0.0", dependency.getChildNodes().iterator().next().getDescription().orElseThrow());
+        // openconfig-extensions, the test model and both stored versions of dependency
+        assertEquals(4, parses.size());
+        assertEquals(Set.of(1), Set.copyOf(parses.values()));
+    }
+
+    /**
+     * Same models as {@link #importRevisionDateBelowPinTest()}, where the models are read again with the revision
+     * required by the deeper import, still each stored model is parsed once.
+     */
+    @Test
+    void parseOnceWhenReadAgainTest() throws SchemaException {
+        store.addYangModel("a", "1.0.0", ocModule("a", "1.0.0", "2020-01-01",
+            "import b { prefix b; oc-ext:openconfig-version \"1.0.0\"; }"));
+        store.addYangModel("c", "1.0.0", ocModule("c", "1.0.0", "2020-01-01", "import d { prefix d; }"));
+        store.addYangModel("d", "1.0.0", ocModule("d", "1.0.0", "2020-01-01",
+            "import b { prefix b; revision-date 2020-06-01; }"));
+        store.addYangModel("b", "1.1.0", ocModule("b", "1.1.0", "2020-01-01", ""));
+        store.addYangModel("b", "1.2.0", ocModule("b", "1.2.0", "2020-06-01", ""));
+        final var parses = new HashMap<String, Integer>();
+
+        final var context = countingSchemaContextHolder(parses).getSchemaContext(List.of(
+            new GnmiDeviceCapability("a", "1.0.0", null), new GnmiDeviceCapability("c", "1.0.0", null)));
+
+        final var moduleB = context.findModules("b").iterator().next();
+        assertEquals("1.2.0", moduleB.getChildNodes().iterator().next().getDescription().orElseThrow());
+        // openconfig-extensions, a, c, d and both stored versions of b
+        assertEquals(6, parses.size());
+        assertEquals(Set.of(1), Set.copyOf(parses.values()));
+    }
+
+    /**
      * Stores the submodule oc-foo-sub of the test model, whose single leaf describes the version.
      */
     private void storeSubmodule(final String version) {
@@ -597,6 +651,23 @@ class SchemaVersionResolutionTest {
         final var exception = assertThrows(SchemaException.class,
             () -> newSchemaContextHolder().getSchemaContext(List.of(capability)));
         assertEquals(List.of(capability), exception.getMissingModels());
+    }
+
+    /**
+     * Returns a schema context holder whose parsers count how often each model text is parsed.
+     */
+    private SchemaContextHolderImpl countingSchemaContextHolder(final Map<String, Integer> parses) {
+        final var transformer = new DefaultYangTextToIRSourceTransformer();
+        final YangTextToIRSourceTransformer countingTransformer = source -> {
+            parses.merge(source.read(), 1, Integer::sum);
+            return transformer.transformSource(source);
+        };
+        // Same as new DefaultYangParserFactory(), but with the counting transformer
+        final var parserFactory = new DefaultYangParserFactory(
+            ServiceLoader.load(YangXPathParserFactory.class).findFirst().orElseThrow(), countingTransformer,
+            ServiceLoader.load(YinTextToDOMSourceTransformer.class).findFirst().orElseThrow(),
+            ServiceLoader.load(ParserExtension.class).stream().map(ServiceLoader.Provider::get).toList());
+        return new SchemaContextHolderImpl(store, parserFactory, countingTransformer);
     }
 
     private SchemaContextHolderImpl newSchemaContextHolder() {
