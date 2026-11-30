@@ -37,6 +37,7 @@ import org.opendaylight.gnmi.southbound.schema.impl.ModelVersions.VersionScheme;
 import org.opendaylight.gnmi.southbound.schema.yangstore.service.YangDataStoreService;
 import org.opendaylight.gnmi.southbound.timeout.TimeoutUtils;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.gnmi.yang.models.GnmiYangModel;
+import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.gnmi.yang.models.GnmiYangModelKey;
 import org.opendaylight.yangtools.concepts.SemVer;
 import org.opendaylight.yangtools.yang.common.Revision;
 import org.opendaylight.yangtools.yang.ir.IRArgument;
@@ -46,6 +47,7 @@ import org.opendaylight.yangtools.yang.model.api.source.SourceIdentifier;
 import org.opendaylight.yangtools.yang.model.api.source.SourceSyntaxException;
 import org.opendaylight.yangtools.yang.model.api.source.YangTextSource;
 import org.opendaylight.yangtools.yang.model.spi.source.StringYangTextSource;
+import org.opendaylight.yangtools.yang.model.spi.source.YangIRSource;
 import org.opendaylight.yangtools.yang.model.spi.source.YangTextToIRSourceTransformer;
 import org.opendaylight.yangtools.yang.parser.api.YangParserException;
 import org.opendaylight.yangtools.yang.parser.api.YangParserFactory;
@@ -88,18 +90,20 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * version, the models are read again with that revision required.
      *
      * @param baseCaps capabilities on which to perform the resolution
+     * @param stored models read and parsed while building the schema
      * @return set containing all models for building EffectiveModelContext
      * @throws SchemaException if a model is missing or a stored model cannot be parsed
      * @throws InterruptedException if interrupted while reading the stored models
      * @throws ExecutionException if reading the stored models fails
      * @throws TimeoutException if reading the stored models times out
      */
-    private Set<GnmiYangModel> prepareModelsForSchema(final List<GnmiDeviceCapability> baseCaps)
+    private Set<GnmiYangModel> prepareModelsForSchema(final List<GnmiDeviceCapability> baseCaps,
+            final StoredModels stored)
             throws SchemaException, InterruptedException, ExecutionException, TimeoutException {
         // revisions required by revision-date imports, kept when the models are read again
         final var requiredRevisions = new HashMap<String, Revision>();
         while (true) {
-            final var resolution = new Resolution(requiredRevisions);
+            final var resolution = new Resolution(requiredRevisions, stored);
             final var models = resolveModels(baseCaps, resolution);
             if (!resolution.restart) {
                 final var schemaException = resolution.schemaException;
@@ -121,7 +125,8 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         // read dependencies of the newly read models, until no new model is found
         var newModels = Set.copyOf(fullModelSet);
         while (!newModels.isEmpty() && !resolution.restart) {
-            final var dependencies = getDependenciesOfModels(newModels, resolution.schemaException);
+            final var dependencies = getDependenciesOfModels(newModels, resolution.stored,
+                resolution.schemaException);
             final var dependencyModels = readDependencyModels(dependencies, resolution);
             newModels = Sets.difference(dependencyModels, fullModelSet).immutableCopy();
             fullModelSet.addAll(newModels);
@@ -136,7 +141,7 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         for (final var capability : baseCaps) {
             final var name = capability.getName();
             if (!resolution.processedModules.containsKey(name)) {
-                final var readModel = tryToReadModel(capability);
+                final var readModel = tryToReadModel(capability, resolution.stored);
                 if (readModel.isPresent()) {
                     readModels.add(readModel.orElseThrow());
                     resolution.readModels.put(name, readModel.orElseThrow());
@@ -150,23 +155,24 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return readModels;
     }
 
-    private Optional<GnmiYangModel> tryToReadModel(final GnmiDeviceCapability capability)
+    private Optional<GnmiYangModel> tryToReadModel(final GnmiDeviceCapability capability,
+            final StoredModels stored)
             throws InterruptedException, ExecutionException, TimeoutException {
         final var name = capability.getName();
         final var requestedVersion = capability.getVersionString().orElse(null);
         if (requestedVersion == null) {
             LOG.debug("Capability {} has no version, using the highest stored version.", name);
-            return getHighestVersion(readAllVersions(name));
+            return getHighestVersion(readAllVersions(name, stored));
         }
-        return readVersion(name, requestedVersion);
+        return readVersion(name, requestedVersion, stored);
     }
 
     /**
      * Reads the model stored with the requested version, otherwise the closest stored version backwards compatible
      * with it, otherwise a model stored only without a usable version.
      */
-    private Optional<GnmiYangModel> readVersion(final String name, final String requestedVersion)
-            throws InterruptedException, ExecutionException, TimeoutException {
+    private Optional<GnmiYangModel> readVersion(final String name, final String requestedVersion,
+            final StoredModels stored) throws InterruptedException, ExecutionException, TimeoutException {
         final var exactModel = yangDataStoreService.readYangModel(name, requestedVersion)
             .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         if (exactModel.isPresent()) {
@@ -175,11 +181,11 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         LOG.debug("Requested gNMI (capability/dependency of capability) {} was not found with requested version {}.",
             name, requestedVersion);
 
-        final var models = readAllVersions(name);
+        final var models = readAllVersions(name, stored);
         if (models.isEmpty()) {
             return Optional.empty();
         }
-        final var compatibleModel = findCompatibleModel(models, requestedVersion);
+        final var compatibleModel = findCompatibleModel(models, requestedVersion, stored);
         if (compatibleModel.isPresent()) {
             LOG.debug("Model {} was found with version {}, which is backwards compatible with requested version {},"
                 + " using it for schema.", name, versionOf(compatibleModel.orElseThrow()), requestedVersion);
@@ -200,10 +206,19 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return Optional.empty();
     }
 
-    private List<GnmiYangModel> readAllVersions(final String name)
+    /**
+     * Reads all stored versions of the model. The datastore is read once per model name and schema context.
+     */
+    private List<GnmiYangModel> readAllVersions(final String name, final StoredModels stored)
             throws InterruptedException, ExecutionException, TimeoutException {
-        return yangDataStoreService.readYangModel(name)
+        final var cached = stored.allVersions.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        final var models = yangDataStoreService.readYangModel(name)
             .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+        stored.allVersions.put(name, models);
+        return models;
     }
 
     /**
@@ -229,34 +244,35 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      *
      * @param models candidate models
      * @param requestedVersion version requested by the device
+     * @param stored models read and parsed while building the schema
      * @return the closest compatible model, or empty if no candidate is compatible
      */
-    private Optional<GnmiYangModel> findCompatibleModel(final List<GnmiYangModel> models,
-            final String requestedVersion) {
+    private static Optional<GnmiYangModel> findCompatibleModel(final List<GnmiYangModel> models,
+            final String requestedVersion, final StoredModels stored) {
         final var requested = requestedVersion.trim();
         if (!isRevisionDate(requested)) {
             final var compatibleModel = findClosestCompatible(models, requested, SchemaContextHolderImpl::versionOf);
             if (compatibleModel.isPresent()) {
                 return compatibleModel;
             }
-            return findClosestCompatible(models, requested, this::referencedSemVerOf);
+            return findClosestCompatible(models, requested, model -> referencedSemVerOf(model, stored));
         }
         // a referenced semantic version can only be matched against models stored under a semantic version
         final var referencedSemVer = models.stream()
             .filter(model -> schemeOf(versionOf(model)) == VersionScheme.SEMVER)
-            .map(model -> semVerOfRevision(model, requested))
+            .map(model -> semVerOfRevision(model, requested, stored))
             .flatMap(Optional::stream)
             .min(VERSION_ORDER);
         if (referencedSemVer.isPresent()) {
             LOG.debug("Requested revision {} of model {} corresponds to semantic version {}", requested,
                 models.getFirst().getName(), referencedSemVer.orElseThrow());
             // same as the equivalent semantic version request, including models stored under a revision
-            return findCompatibleModel(models, referencedSemVer.orElseThrow());
+            return findCompatibleModel(models, referencedSemVer.orElseThrow(), stored);
         }
         // a copy stored under its semantic version whose latest revision is the requested one is that revision
         final var requestedRevision = parseRevision(requested);
         final var exactRevision = requestedRevision == null ? Optional.<GnmiYangModel>empty()
-            : findByLatestRevision(models, requestedRevision);
+            : findByLatestRevision(models, requestedRevision, stored);
         return exactRevision
             .or(() -> findClosestCompatible(models, requested, SchemaContextHolderImpl::storedRevisionOf));
     }
@@ -287,17 +303,19 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * openconfig-extensions, which has no openconfig-version and is stored under its latest revision 2020-06-16.
      * Returns {@code null} for a model not stored under a revision or without such a reference.
      */
-    private @Nullable String referencedSemVerOf(final GnmiYangModel model) {
+    private static @Nullable String referencedSemVerOf(final GnmiYangModel model, final StoredModels stored) {
         final var version = versionOf(model);
-        return schemeOf(version) == VersionScheme.REVISION ? semVerOfRevision(model, version).orElse(null) : null;
+        return schemeOf(version) == VersionScheme.REVISION ? semVerOfRevision(model, version, stored).orElse(null)
+            : null;
     }
 
     /**
      * Returns the semantic version referenced by the given revision statement of the model, e.g. "2.4.3" for
      * {@code revision "2019-11-19" { reference "2.4.3"; }}.
      */
-    private Optional<String> semVerOfRevision(final GnmiYangModel model, final String revision) {
-        final var rootStmt = parseModel(model);
+    private static Optional<String> semVerOfRevision(final GnmiYangModel model, final String revision,
+            final StoredModels stored) {
+        final var rootStmt = stored.statementOf(model);
         if (rootStmt == null) {
             return Optional.empty();
         }
@@ -320,8 +338,8 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * Returns the latest revision of the model, which is its revision (RFC 7950, section 7.1.9), e.g. "2021-04-06"
      * for a model stored under its openconfig-version.
      */
-    private @Nullable Revision latestRevisionOf(final GnmiYangModel model) {
-        final var rootStmt = parseModel(model);
+    private static @Nullable Revision latestRevisionOf(final GnmiYangModel model, final StoredModels stored) {
+        final var rootStmt = stored.statementOf(model);
         if (rootStmt == null) {
             return null;
         }
@@ -335,18 +353,6 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             .orElse(null);
     }
 
-    private @Nullable IRStatement parseModel(final GnmiYangModel model) {
-        if (Strings.isNullOrEmpty(model.getBody())) {
-            return null;
-        }
-        try {
-            return textToIrTransformer.transformSource(makeTextSchemaSource(model)).statement();
-        } catch (SourceSyntaxException | IOException e) {
-            LOG.debug("Failed to parse model {} with version {}", model.getName(), versionOf(model), e);
-            return null;
-        }
-    }
-
     private static String versionOf(final GnmiYangModel model) {
         return model.getVersion().getValue().trim();
     }
@@ -355,12 +361,12 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return parseSemVer(versionOf(model));
     }
 
-    private Set<Dependency> getDependenciesOfModels(final Set<GnmiYangModel> toCheck,
-            final SchemaException schemaException) {
+    private static Set<Dependency> getDependenciesOfModels(final Set<GnmiYangModel> toCheck,
+            final StoredModels stored, final SchemaException schemaException) {
         final var dependencies = new HashSet<Dependency>();
         for (final var model : toCheck) {
             try {
-                dependencies.addAll(extractDependenciesFromYang(model));
+                dependencies.addAll(extractDependenciesFromYang(model, stored));
             } catch (SourceSyntaxException | IOException e) {
                 schemaException.addErrorMessage(e.getMessage());
             }
@@ -368,14 +374,14 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return dependencies;
     }
 
-    private Set<Dependency> extractDependenciesFromYang(final GnmiYangModel model)
+    private static Set<Dependency> extractDependenciesFromYang(final GnmiYangModel model, final StoredModels stored)
             throws SourceSyntaxException, IOException {
         final var deps = new HashSet<Dependency>();
-        if (Strings.isNullOrEmpty(model.getBody())) {
+        final var irSource = stored.sourceOf(model);
+        if (irSource == null) {
             return deps;
         }
 
-        final var irSource = textToIrTransformer.transformSource(makeTextSchemaSource(model));
         final var sourceInfo = irSource.extractSourceInfo();
         final var importVersions = importVersionsOf(irSource.statement());
         for (final var dependency : sourceInfo.imports()) {
@@ -400,9 +406,10 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * version is never used, so if copies are stored under semantic versions, but none fits, the submodule is missing.
      * Submodules stored under other versions are not constrained, the highest one is used.
      */
-    private Optional<GnmiYangModel> readSubmodule(final String name, final SemVer parentVersion)
+    private Optional<GnmiYangModel> readSubmodule(final String name, final SemVer parentVersion,
+            final StoredModels stored)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final var submodules = readAllVersions(name);
+        final var submodules = readAllVersions(name, stored);
         if (submodules.isEmpty()) {
             return Optional.empty();
         }
@@ -418,7 +425,8 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
                 })
                 .max(Comparator.comparing(SchemaContextHolderImpl::storedSemVerOf)
                     .thenComparing(SchemaContextHolderImpl::versionOf)))
-            .or(() -> findClosestCompatible(submodules, parentVersion.toString(), this::referencedSemVerOf));
+            .or(() -> findClosestCompatible(submodules, parentVersion.toString(),
+                copy -> referencedSemVerOf(copy, stored)));
         if (submodule.isEmpty()) {
             LOG.warn("None of the stored versions {} of submodule {} fits the version {} of its parent.",
                 submodules.stream().map(SchemaContextHolderImpl::versionOf).toList(), name, parentVersion);
@@ -485,7 +493,7 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
                 final var required = requiredRevision == null ? dependency
                     : new Dependency(new GnmiDeviceCapability(name, (SemVer) null, requiredRevision),
                         dependency.submodule());
-                final var gnmiYangModel = readDependencyModel(required);
+                final var gnmiYangModel = readDependencyModel(required, resolution.stored);
                 if (gnmiYangModel.isPresent()) {
                     models.add(gnmiYangModel.orElseThrow());
                     resolution.readModels.put(name, gnmiYangModel.orElseThrow());
@@ -497,7 +505,7 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
                 final var revision = capability.getRevision().orElse(null);
                 if (revision != null && used.getRevision().isEmpty() && !resolution.capabilityNames.contains(name)
                         && !resolution.requiredRevisions.containsKey(name)
-                        && !isRevision(resolution.readModels.get(name), revision)) {
+                        && !isRevision(resolution.readModels.get(name), revision, resolution.stored)) {
                     // the parser would not find the imported revision
                     LOG.debug("Model {} read for {} is not revision {} imported by another model, reading again",
                         name, used, revision);
@@ -514,9 +522,10 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     /**
      * Returns whether the model is the given revision, stored under it or having it as its latest revision.
      */
-    private boolean isRevision(final @Nullable GnmiYangModel model, final Revision revision) {
+    private static boolean isRevision(final @Nullable GnmiYangModel model, final Revision revision,
+            final StoredModels stored) {
         return model != null
-            && (revision.toString().equals(versionOf(model)) || revision.equals(latestRevisionOf(model)));
+            && (revision.toString().equals(versionOf(model)) || revision.equals(latestRevisionOf(model, stored)));
     }
 
     /**
@@ -524,40 +533,42 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * and 7.1.6), so such a dependency is matched exactly and reported as missing otherwise, instead of failing later
      * in the parser. An import pinned to a semantic version is read like a model reported with that version.
      */
-    private Optional<GnmiYangModel> readDependencyModel(final Dependency dependency)
+    private Optional<GnmiYangModel> readDependencyModel(final Dependency dependency,
+            final StoredModels stored)
             throws InterruptedException, ExecutionException, TimeoutException {
         final var capability = dependency.capability();
         final var revision = capability.getRevision();
         if (revision.isPresent()) {
-            return readRevision(capability.getName(), revision.orElseThrow());
+            return readRevision(capability.getName(), revision.orElseThrow(), stored);
         }
         final var parentVersion = capability.getSemVer();
         if (dependency.submodule() && parentVersion.isPresent()) {
-            return readSubmodule(capability.getName(), parentVersion.orElseThrow());
+            return readSubmodule(capability.getName(), parentVersion.orElseThrow(), stored);
         }
-        return tryToReadModel(capability);
+        return tryToReadModel(capability, stored);
     }
 
     /**
      * Reads the model with exactly the given revision. A model with an openconfig-version is stored under it, so if
      * the model is not stored under the revision, the copy whose latest revision is the requested one is used.
      */
-    private Optional<GnmiYangModel> readRevision(final String name, final Revision revision)
-            throws InterruptedException, ExecutionException, TimeoutException {
+    private Optional<GnmiYangModel> readRevision(final String name, final Revision revision,
+            final StoredModels stored) throws InterruptedException, ExecutionException, TimeoutException {
         final var exactModel = yangDataStoreService.readYangModel(name, revision.toString())
             .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         if (exactModel.isPresent()) {
             return exactModel;
         }
-        return findByLatestRevision(readAllVersions(name), revision);
+        return findByLatestRevision(readAllVersions(name, stored), revision, stored);
     }
 
     /**
      * Returns the highest stored copy whose latest revision is the given one.
      */
-    private Optional<GnmiYangModel> findByLatestRevision(final List<GnmiYangModel> models, final Revision revision) {
+    private static Optional<GnmiYangModel> findByLatestRevision(final List<GnmiYangModel> models,
+            final Revision revision, final StoredModels stored) {
         return models.stream()
-            .filter(model -> revision.equals(latestRevisionOf(model)))
+            .filter(model -> revision.equals(latestRevisionOf(model, stored)))
             .min(HIGHEST_VERSION_FIRST);
     }
 
@@ -571,7 +582,8 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         }
         // Compute schema and add to cache
         try {
-            final var context = buildSchema(prepareModelsForSchema(capabilities));
+            final var stored = new StoredModels(textToIrTransformer);
+            final var context = buildSchema(prepareModelsForSchema(capabilities, stored), stored);
             LOG.debug("Schema context created {}", context.getModules());
             contextCache.put(key, context);
             return context;
@@ -591,13 +603,18 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return schemaException;
     }
 
-    private EffectiveModelContext buildSchema(final Set<GnmiYangModel> models) throws SchemaException {
+    private EffectiveModelContext buildSchema(final Set<GnmiYangModel> models, final StoredModels stored)
+            throws SchemaException {
         final var parser = yangParserFactory.createParser();
         final var schemaException = new SchemaException();
         for (final var model : models) {
             try {
-                parser.addSource(makeTextSchemaSource(model));
-            } catch (IOException | YangSyntaxErrorException e) {
+                // a model with an empty body is added as text, so that the parser reports it
+                final var irSource = stored.sourceOf(model);
+                parser.addSource(irSource != null ? irSource : makeTextSchemaSource(model));
+            } catch (IOException | SourceSyntaxException | YangSyntaxErrorException e) {
+                // not expected for SourceSyntaxException, a model that cannot be parsed already failed reading its
+                // dependencies, so it never reaches the parser
                 LOG.error("Adding YANG {} to parser failed", model.getName(), e);
                 schemaException.addErrorMessage(e.getMessage());
                 if (schemaException.getCause() == null) {
@@ -628,6 +645,8 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     private static final class Resolution {
         // revisions required by revision-date imports, shared by all passes
         private final Map<String, Revision> requiredRevisions;
+        // models read and parsed while building the schema, shared by all passes
+        private final StoredModels stored;
         private final Map<String, GnmiDeviceCapability> processedModules = new HashMap<>();
         private final Map<String, GnmiYangModel> readModels = new HashMap<>();
         private final Set<String> capabilityNames = new HashSet<>();
@@ -635,8 +654,9 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         // whether a revision was added to the required revisions and the models have to be read again
         private boolean restart;
 
-        Resolution(final Map<String, Revision> requiredRevisions) {
+        Resolution(final Map<String, Revision> requiredRevisions, final StoredModels stored) {
             this.requiredRevisions = requiredRevisions;
+            this.stored = stored;
         }
     }
 
@@ -650,5 +670,83 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * A candidate model together with the version it is compared by.
      */
     private record Candidate(GnmiYangModel model, @Nullable String version) {
+    }
+
+    /**
+     * Stored models read and parsed while building one schema context. All stored versions of a model name are read
+     * from the datastore once, and each stored model, except one with an empty body, is parsed once, keyed by the
+     * name and version it is stored under. The results are reused by the version resolution, the dependency
+     * resolution, the passes reading the models again for a revision required by an import and the parser building
+     * the schema context. Not thread-safe, used by a single {@link #getSchemaContext(List)} call.
+     */
+    private static final class StoredModels {
+        private final Map<String, List<GnmiYangModel>> allVersions = new HashMap<>();
+        private final Map<GnmiYangModelKey, Parsed> byKey = new HashMap<>();
+        private final YangTextToIRSourceTransformer textToIrTransformer;
+
+        StoredModels(final YangTextToIRSourceTransformer textToIrTransformer) {
+            this.textToIrTransformer = textToIrTransformer;
+        }
+
+        /**
+         * Returns the parsed model, or {@code null} for a model with an empty body.
+         *
+         * @throws SourceSyntaxException if the model cannot be parsed, also when it already failed to parse before
+         * @throws IOException if the model cannot be read, also when it already failed to be read before
+         */
+        @Nullable YangIRSource sourceOf(final GnmiYangModel model) throws SourceSyntaxException, IOException {
+            if (Strings.isNullOrEmpty(model.getBody())) {
+                return null;
+            }
+            return switch (byKey.computeIfAbsent(model.key(), key -> parse(model))) {
+                case Parsed.Source source -> source.source();
+                case Parsed.SyntaxFailure failure -> throw failure.failure();
+                case Parsed.IoFailure failure -> throw failure.failure();
+            };
+        }
+
+        /**
+         * Returns the root statement of the parsed model, or {@code null} for a model with an empty body or one that
+         * cannot be parsed.
+         */
+        @Nullable IRStatement statementOf(final GnmiYangModel model) {
+            try {
+                final var source = sourceOf(model);
+                return source == null ? null : source.statement();
+            } catch (SourceSyntaxException | IOException e) {
+                // logged once, when the model failed to parse
+                return null;
+            }
+        }
+
+        private Parsed parse(final GnmiYangModel model) {
+            try {
+                return new Parsed.Source(textToIrTransformer.transformSource(makeTextSchemaSource(model)));
+            } catch (SourceSyntaxException e) {
+                logParseFailure(model, e);
+                return new Parsed.SyntaxFailure(e);
+            } catch (IOException e) {
+                logParseFailure(model, e);
+                return new Parsed.IoFailure(e);
+            }
+        }
+
+        private static void logParseFailure(final GnmiYangModel model, final Exception failure) {
+            LOG.debug("Failed to parse model {} with version {}", model.getName(), versionOf(model), failure);
+        }
+
+        /**
+         * A parsed model, or the failure to parse it.
+         */
+        private sealed interface Parsed {
+            record Source(YangIRSource source) implements Parsed {
+            }
+
+            record SyntaxFailure(SourceSyntaxException failure) implements Parsed {
+            }
+
+            record IoFailure(IOException failure) implements Parsed {
+            }
+        }
     }
 }
