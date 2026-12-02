@@ -288,3 +288,17 @@ the connection failure reason lists the missing models. To connect such a device
 - upload the model in the version the device reports with the ``upload-yang-model`` RPC of ``gnmi-yang-storage``, or
 - force the capabilities of the node to stored versions with the ``force-capability`` list of
   ``gnmi-force-capabilities`` in its ``extensions-parameters``.
+
+A model uploaded with ``upload-yang-model`` is used for devices that connect shortly after the upload completes, on
+every cluster member, including devices that reported the same models before. The controller picks up the upload
+asynchronously, so a device that connects while the upload is being processed, or right after it, may still get the
+previously selected models. A device that is already connected keeps the models it was connected with until the
+``connection-parameters`` or ``extensions-parameters`` of its node change, or the node is removed and created again.
+Until then the controller holds the schema of such a device in addition to the one built for devices that connect
+after the upload. Only devices whose models use the uploaded model, or another version of it selected by comparing
+its stored versions, e.g. because the device reports no version of it or a version that is not stored, or looked for it
+because it was missing, and devices that connect while the upload is being processed are affected. Storing a model
+again with the same body affects no device, nor does storing another version of a model that a device uses in exactly
+the version it reports.
+A device whose ``node-status`` is ``FAILURE``, e.g. because of missing models, is not retried, so after the upload
+change its ``connection-parameters`` or ``extensions-parameters``, or remove the node and create it again.
