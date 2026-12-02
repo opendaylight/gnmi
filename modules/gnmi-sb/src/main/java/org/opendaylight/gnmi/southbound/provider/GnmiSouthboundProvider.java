@@ -34,6 +34,7 @@ import org.opendaylight.gnmi.southbound.schema.impl.SchemaContextHolderImpl;
 import org.opendaylight.gnmi.southbound.schema.loader.api.YangLoadException;
 import org.opendaylight.gnmi.southbound.schema.loader.api.YangLoaderService;
 import org.opendaylight.gnmi.southbound.schema.yangstore.impl.YangDataStoreServiceImpl;
+import org.opendaylight.gnmi.southbound.schema.yangstore.impl.YangModelsChangeListener;
 import org.opendaylight.gnmi.southbound.schema.yangstore.rpc.YangStorageServiceRpcImpl;
 import org.opendaylight.gnmi.southbound.schema.yangstore.service.YangDataStoreService;
 import org.opendaylight.gnmi.southbound.timeout.TimeoutUtils;
@@ -116,6 +117,9 @@ public class GnmiSouthboundProvider implements AutoCloseable {
         //----Start and wire up core components----
         final SchemaContextHolder schemaContextHolder =
                 new SchemaContextHolderImpl(yangDataStoreService, parserFactory, textToIrTransformer);
+        // Schema contexts built from the stored models are discarded when the stored models change
+        closeables.add(dataBroker.registerTreeChangeListener(LogicalDatastoreType.OPERATIONAL,
+            IdentifierUtils.GNMI_YANG_MODELS_PATH, new YangModelsChangeListener(schemaContextHolder)));
         final GnmiMountPointRegistrator mountPointRegistrator = new GnmiMountPointRegistrator(mountPointService);
         closeables.add(mountPointRegistrator);
 
