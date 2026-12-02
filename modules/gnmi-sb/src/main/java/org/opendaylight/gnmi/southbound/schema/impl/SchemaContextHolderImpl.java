@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -75,7 +76,10 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             .thenComparing(dependency -> dependency.capability().toString());
 
     private final YangDataStoreService yangDataStoreService;
-    private final Map<CapabilitiesKey, EffectiveModelContext> contextCache;
+    // Replaced by an empty map on invalidation. A schema context is put into the map that was current when its build
+    // started, so one built across an invalidation ends up in the discarded map.
+    private final AtomicReference<Map<CapabilitiesKey, EffectiveModelContext>> contextCache =
+        new AtomicReference<>(new ConcurrentHashMap<>());
     private final YangParserFactory yangParserFactory;
     private final YangTextToIRSourceTransformer textToIrTransformer;
 
@@ -84,7 +88,6 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             final YangTextToIRSourceTransformer textToIrTransformer) {
         this.yangDataStoreService = yangDataStoreService;
         this.yangParserFactory = yangParserFactory;
-        this.contextCache = new ConcurrentHashMap<>();
         this.textToIrTransformer = textToIrTransformer;
     }
 
@@ -669,16 +672,18 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     @Override
     public EffectiveModelContext getSchemaContext(final List<GnmiDeviceCapability> capabilities)
             throws SchemaException {
-        final CapabilitiesKey key = new CapabilitiesKey(capabilities);
-        if (contextCache.containsKey(key)) {
+        final var key = new CapabilitiesKey(capabilities);
+        final var cache = contextCache.get();
+        final var cached = cache.get(key);
+        if (cached != null) {
             LOG.info("Schema context for capabilities {} is already cached, reusing", capabilities);
-            return contextCache.get(key);
+            return cached;
         }
         // Compute schema and add to cache
         try {
             final var context = buildSchemaWithLowerVersions(capabilities);
             LOG.debug("Schema context created {}", context.getModules());
-            contextCache.put(key, context);
+            cache.put(key, context);
             return context;
         } catch (ExecutionException | TimeoutException e) {
             LOG.error("Error reading yang model from datastore", e);
@@ -687,6 +692,17 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             LOG.error("Interrupted while reading model from datastore", e);
             Thread.currentThread().interrupt();
             throw schemaError(e);
+        }
+    }
+
+    @Override
+    public void invalidateCache() {
+        final var discarded = contextCache.getAndSet(new ConcurrentHashMap<>()).size();
+        if (discarded > 0) {
+            LOG.info("Stored YANG models changed, discarded {} cached schema contexts", discarded);
+        } else {
+            // Also at startup, for the models stored before, and when an identical model is stored again
+            LOG.debug("Stored YANG models changed, no schema context was cached");
         }
     }
 

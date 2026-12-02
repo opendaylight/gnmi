@@ -17,4 +17,10 @@ public interface SchemaContextHolder {
 
     EffectiveModelContext getSchemaContext(List<GnmiDeviceCapability> capabilities) throws SchemaException;
 
+    /**
+     * Discards the cached schema contexts, so that the next request builds them from the models stored then. Called
+     * when the stored models change.
+     */
+    void invalidateCache();
+
 }
