@@ -8,9 +8,11 @@
 package org.opendaylight.gnmi.southbound.yangmodule;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.google.common.collect.ClassToInstanceMap;
@@ -22,10 +24,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.opendaylight.aaa.encrypt.AAAEncryptionService;
+import org.opendaylight.gnmi.southbound.identifier.IdentifierUtils;
+import org.opendaylight.gnmi.southbound.schema.yangstore.impl.YangModelsChangeListener;
 import org.opendaylight.mdsal.binding.api.DataBroker;
 import org.opendaylight.mdsal.binding.api.RpcProviderService;
 import org.opendaylight.mdsal.binding.api.WriteTransaction;
 import org.opendaylight.mdsal.common.api.CommitInfo;
+import org.opendaylight.mdsal.common.api.LogicalDatastoreType;
 import org.opendaylight.mdsal.dom.api.DOMMountPointService;
 import org.opendaylight.yangtools.binding.Rpc;
 import org.opendaylight.yangtools.concepts.ObjectRegistration;
@@ -72,6 +77,11 @@ public class GnmiSouthBoundModuleTest {
         Registration listenerRegistration = mock(Registration.class);
         lenient().doReturn(listenerRegistration).when(dataBroker)
             .registerTreeChangeListener(any(), any(), any());
+        // The stored YANG models are listened to in the operational datastore, to invalidate cached schema contexts
+        Registration yangModelsRegistration = mock(Registration.class);
+        doReturn(yangModelsRegistration).when(dataBroker).registerTreeChangeListener(
+            eq(LogicalDatastoreType.OPERATIONAL), eq(IdentifierUtils.GNMI_YANG_MODELS_PATH),
+            any(YangModelsChangeListener.class));
 
         final GnmiSouthboundModule gnmiModule = new GnmiSouthboundModule(
             dataBroker,
@@ -84,6 +94,9 @@ public class GnmiSouthBoundModuleTest {
         );
 
         gnmiModule.init();
+        verify(dataBroker).registerTreeChangeListener(eq(LogicalDatastoreType.OPERATIONAL),
+            eq(IdentifierUtils.GNMI_YANG_MODELS_PATH), any(YangModelsChangeListener.class));
         gnmiModule.close();
+        verify(yangModelsRegistration).close();
     }
 }

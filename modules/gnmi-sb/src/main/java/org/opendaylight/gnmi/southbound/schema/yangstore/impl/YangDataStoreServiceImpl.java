@@ -13,18 +13,17 @@ import com.google.common.util.concurrent.MoreExecutors;
 import java.util.List;
 import java.util.Optional;
 import org.opendaylight.gnmi.commons.util.YangModelSanitizer;
+import org.opendaylight.gnmi.southbound.identifier.IdentifierUtils;
 import org.opendaylight.gnmi.southbound.schema.yangstore.service.YangDataStoreService;
 import org.opendaylight.mdsal.binding.api.DataBroker;
 import org.opendaylight.mdsal.binding.api.ReadTransaction;
 import org.opendaylight.mdsal.binding.api.WriteTransaction;
 import org.opendaylight.mdsal.common.api.CommitInfo;
 import org.opendaylight.mdsal.common.api.LogicalDatastoreType;
-import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.GnmiYangModels;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.ModuleVersionType;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.gnmi.yang.models.GnmiYangModel;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.gnmi.yang.models.GnmiYangModelBuilder;
 import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.gnmi.yang.models.GnmiYangModelKey;
-import org.opendaylight.yangtools.binding.DataObjectIdentifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,7 +41,7 @@ public class YangDataStoreServiceImpl implements YangDataStoreService {
                                                                final String modelBody) {
         LOG.debug("Adding yang model {} with version {} to operational datastore", modelName, modelVersion);
         final GnmiYangModelKey gnmiYangModelKey = new GnmiYangModelKey(modelName, new ModuleVersionType(modelVersion));
-        final var identifier = DataObjectIdentifier.builder(GnmiYangModels.class)
+        final var identifier = IdentifierUtils.GNMI_YANG_MODELS_PATH.toBuilder()
                 .child(GnmiYangModel.class, gnmiYangModelKey)
                 .build();
         final String sanitizedModelBody = YangModelSanitizer.removeRegexpPosix(modelBody);
@@ -57,7 +56,7 @@ public class YangDataStoreServiceImpl implements YangDataStoreService {
 
     @Override
     public ListenableFuture<Optional<GnmiYangModel>> readYangModel(final String modelName, final String modelVersion) {
-        final var identifier = DataObjectIdentifier.builder(GnmiYangModels.class)
+        final var identifier = IdentifierUtils.GNMI_YANG_MODELS_PATH.toBuilder()
                 .child(GnmiYangModel.class, new GnmiYangModelKey(modelName, new ModuleVersionType(modelVersion)))
                 .build();
         try (ReadTransaction readOnlyTransaction = this.dataBroker.newReadOnlyTransaction()) {
@@ -68,11 +67,9 @@ public class YangDataStoreServiceImpl implements YangDataStoreService {
     @Override
     public ListenableFuture<List<GnmiYangModel>> readYangModel(final String modelName) {
         // When only the model name is known, return every stored version of that model
-        final var identifier = DataObjectIdentifier.builder(GnmiYangModels.class).build();
-
         try (ReadTransaction readOnlyTransaction = this.dataBroker.newReadOnlyTransaction()) {
             final var yangModelOptionalFuture = readOnlyTransaction.read(
-                    LogicalDatastoreType.OPERATIONAL, identifier);
+                    LogicalDatastoreType.OPERATIONAL, IdentifierUtils.GNMI_YANG_MODELS_PATH);
             return Futures.transform(yangModelOptionalFuture, yangModelOptional -> yangModelOptional
                     // Keep only models with requested name, no container means nothing is stored
                     .map(yangModels -> yangModels.nonnullGnmiYangModel().values().stream()

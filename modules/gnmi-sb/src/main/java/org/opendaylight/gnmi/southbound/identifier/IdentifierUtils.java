@@ -7,6 +7,7 @@
  */
 package org.opendaylight.gnmi.southbound.identifier;
 
+import org.opendaylight.yang.gen.v1.urn.opendaylight.gnmi.yang.storage.rev210331.GnmiYangModels;
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.NetworkTopology;
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.NodeId;
 import org.opendaylight.yang.gen.v1.urn.tbd.params.xml.ns.yang.network.topology.rev131021.TopologyId;
@@ -36,6 +37,9 @@ public final class IdentifierUtils {
         .toReferenceBuilder()
         .child(Node.class)
         .build();
+    // The stored YANG models, in the operational datastore
+    public static final DataObjectIdentifier<GnmiYangModels> GNMI_YANG_MODELS_PATH =
+        DataObjectIdentifier.builder(GnmiYangModels.class).build();
 
     public static YangInstanceIdentifier nodeidToYii(final NodeId nodeId) {
         return YangInstanceIdentifier.builder()

@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -75,7 +76,11 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             .thenComparing(dependency -> dependency.capability().toString());
 
     private final YangDataStoreService yangDataStoreService;
-    private final Map<CapabilitiesKey, EffectiveModelContext> contextCache;
+    // Replaced on invalidation by a copy without the schema contexts built from a changed model. A schema context is
+    // put into the map that was current when its build started, so one built across an invalidation ends up in the
+    // replaced map.
+    private final AtomicReference<Map<CapabilitiesKey, CachedContext>> contextCache =
+        new AtomicReference<>(new ConcurrentHashMap<>());
     private final YangParserFactory yangParserFactory;
     private final YangTextToIRSourceTransformer textToIrTransformer;
 
@@ -84,7 +89,6 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
             final YangTextToIRSourceTransformer textToIrTransformer) {
         this.yangDataStoreService = yangDataStoreService;
         this.yangParserFactory = yangParserFactory;
-        this.contextCache = new ConcurrentHashMap<>();
         this.textToIrTransformer = textToIrTransformer;
     }
 
@@ -166,7 +170,7 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         final var requestedVersion = capability.getVersionString().orElse(null);
         if (requestedVersion == null) {
             LOG.debug("Capability {} has no version, using the highest stored version.", name);
-            return versionless.select(name, readAllVersions(name));
+            return versionless.select(name, readAllVersions(name, parsed));
         }
         return readVersion(name, requestedVersion, parsed);
     }
@@ -180,12 +184,13 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         final var exactModel = yangDataStoreService.readYangModel(name, requestedVersion)
                 .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         if (exactModel.isPresent()) {
+            parsed.readKeys.add(exactModel.orElseThrow().key());
             return exactModel;
         }
         LOG.debug("Requested gNMI (capability/dependency of capability) {} was not found with requested version {}.",
             name, requestedVersion);
 
-        final var models = readAllVersions(name);
+        final var models = readAllVersions(name, parsed);
         if (models.isEmpty()) {
             return Optional.empty();
         }
@@ -210,8 +215,9 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         return Optional.empty();
     }
 
-    private List<GnmiYangModel> readAllVersions(final String name)
+    private List<GnmiYangModel> readAllVersions(final String name, final ParsedModels parsed)
             throws InterruptedException, ExecutionException, TimeoutException {
+        parsed.readNames.add(name);
         return yangDataStoreService.readYangModel(name)
             .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
     }
@@ -503,7 +509,7 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     private Optional<GnmiYangModel> readSubmodule(final String name, final SemVer parentVersion,
             final VersionlessModels versionless, final ParsedModels parsed)
             throws InterruptedException, ExecutionException, TimeoutException {
-        final var submodules = readAllVersions(name);
+        final var submodules = readAllVersions(name, parsed);
         if (submodules.isEmpty()) {
             return Optional.empty();
         }
@@ -651,9 +657,10 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         final var exactModel = yangDataStoreService.readYangModel(name, revision.toString())
             .get(TimeoutUtils.DATASTORE_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         if (exactModel.isPresent()) {
+            parsed.readKeys.add(exactModel.orElseThrow().key());
             return exactModel;
         }
-        return findByLatestRevision(readAllVersions(name), revision, parsed);
+        return findByLatestRevision(readAllVersions(name, parsed), revision, parsed);
     }
 
     /**
@@ -669,16 +676,19 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     @Override
     public EffectiveModelContext getSchemaContext(final List<GnmiDeviceCapability> capabilities)
             throws SchemaException {
-        final CapabilitiesKey key = new CapabilitiesKey(capabilities);
-        if (contextCache.containsKey(key)) {
+        final var key = new CapabilitiesKey(capabilities);
+        final var cache = contextCache.get();
+        final var cached = cache.get(key);
+        if (cached != null) {
             LOG.info("Schema context for capabilities {} is already cached, reusing", capabilities);
-            return contextCache.get(key);
+            return cached.context();
         }
         // Compute schema and add to cache
+        final var parsed = new ParsedModels(textToIrTransformer);
         try {
-            final var context = buildSchemaWithLowerVersions(capabilities);
+            final var context = buildSchemaWithLowerVersions(capabilities, parsed);
             LOG.debug("Schema context created {}", context.getModules());
-            contextCache.put(key, context);
+            cache.put(key, new CachedContext(context, Set.copyOf(parsed.readNames), Set.copyOf(parsed.readKeys)));
             return context;
         } catch (ExecutionException | TimeoutException e) {
             LOG.error("Error reading yang model from datastore", e);
@@ -690,6 +700,43 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
         }
     }
 
+    @Override
+    public void invalidateCache(final Set<GnmiYangModelKey> models) {
+        Map<CapabilitiesKey, CachedContext> cache;
+        Map<CapabilitiesKey, CachedContext> kept;
+        // The changed models the discarded schema contexts were built from
+        final var used = new HashSet<GnmiYangModelKey>();
+        int discarded;
+        do {
+            cache = contextCache.get();
+            kept = new ConcurrentHashMap<>(cache);
+            // Counted on the copy, as schema contexts being built may still be put into the replaced cache
+            final var copied = kept.size();
+            used.clear();
+            kept.values().removeIf(cached -> {
+                final var read = models.stream().filter(cached::readModel).toList();
+                used.addAll(read);
+                return !read.isEmpty();
+            });
+            discarded = copied - kept.size();
+        } while (!contextCache.compareAndSet(cache, kept));
+        if (discarded > 0) {
+            LOG.info("Stored YANG models {} changed, discarded {} cached schema contexts built from them, schema "
+                + "contexts being built are not cached", describe(used), discarded);
+        } else {
+            // Also at startup, for the models stored before
+            LOG.debug("{} stored YANG models changed, no cached schema context was built from them, schema contexts "
+                + "being built are not cached", models.size());
+        }
+    }
+
+    private static List<String> describe(final Set<GnmiYangModelKey> models) {
+        return models.stream()
+            .map(model -> "%s@%s".formatted(model.getName(), model.getVersion().getValue()))
+            .sorted()
+            .toList();
+    }
+
     /**
      * Builds the schema. A model requested without a version uses the highest stored version, which may not fit
      * the other models. If the schema cannot be built, lower stored versions of such models involved in the failure
@@ -698,9 +745,9 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
      * model is parsed at most once across all attempts, except a model with an empty body, which the parser reports as
      * a syntax error in each attempt.
      */
-    private EffectiveModelContext buildSchemaWithLowerVersions(final List<GnmiDeviceCapability> capabilities)
+    private EffectiveModelContext buildSchemaWithLowerVersions(final List<GnmiDeviceCapability> capabilities,
+            final ParsedModels parsed)
             throws SchemaException, InterruptedException, ExecutionException, TimeoutException {
-        final var parsed = new ParsedModels(textToIrTransformer);
         final var lowerable = new ArrayList<List<GnmiYangModel>>();
         final var firstModels = new HashSet<GnmiYangModel>();
         final SchemaException firstFailure;
@@ -931,12 +978,32 @@ public class SchemaContextHolderImpl implements SchemaContextHolder {
     }
 
     /**
+     * A cached schema context with the stored models read to build it, which are the models whose change can change
+     * the schema context.
+     *
+     * @param modelNames names of the models whose stored versions were compared, including models not stored then,
+     *     so that any version of them stored later is considered
+     * @param modelKeys models read in exactly the requested version or revision
+     */
+    private record CachedContext(EffectiveModelContext context, Set<String> modelNames,
+            Set<GnmiYangModelKey> modelKeys) {
+        boolean readModel(final GnmiYangModelKey model) {
+            return modelNames.contains(model.getName()) || modelKeys.contains(model);
+        }
+    }
+
+    /**
      * Models parsed while building one schema context, keyed by the name and version they are stored under. Each
      * stored model, except one with an empty body, is parsed once and the result is reused by the version resolution,
      * the dependency resolution, finding the models involved in a failure, the attempts with lower versions and the
-     * parser building the schema context. Not thread-safe, used by a single {@link #getSchemaContext(List)} call.
+     * parser building the schema context. It also records the models read, so that the schema context is invalidated
+     * when one of them changes. Not thread-safe, used by a single {@link #getSchemaContext(List)} call.
      */
     private static final class ParsedModels {
+        // Names of the models whose stored versions were read, whether any is stored or not
+        private final Set<String> readNames = new HashSet<>();
+        // Models found in exactly the requested version or revision, other versions of them do not matter
+        private final Set<GnmiYangModelKey> readKeys = new HashSet<>();
         private final Map<GnmiYangModelKey, Parsed> byKey = new HashMap<>();
         private final YangTextToIRSourceTransformer textToIrTransformer;
 
