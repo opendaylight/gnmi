@@ -18,6 +18,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "a34ca75a_83d38f80",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/SchemaVersionResolutionTest.java",
+        "patchSetId": 3
+      },
+      "lineNbr": 59,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-03T13:48:40Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "8ea14b57_2457140d",
+      "revId": "ede5b6bf69868ba73d581a0e85fbcbb0028c6a8c",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "084a895c_363e3b9b",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-03T08:50:42Z",
       "side": 1,
       "message": "use .formatted()",
+      "revId": "ede5b6bf69868ba73d581a0e85fbcbb0028c6a8c",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8e702418_23284a4b",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/SchemaVersionResolutionTest.java",
+        "patchSetId": 3
+      },
+      "lineNbr": 748,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-03T13:48:40Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "084a895c_363e3b9b",
       "revId": "ede5b6bf69868ba73d581a0e85fbcbb0028c6a8c",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
