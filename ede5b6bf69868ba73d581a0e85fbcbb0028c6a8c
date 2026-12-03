@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "8ea14b57_2457140d",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/SchemaVersionResolutionTest.java",
+        "patchSetId": 3
+      },
+      "lineNbr": 59,
+      "author": {
+        "id": 8324
+      },
+      "writtenOn": "2026-12-03T08:50:42Z",
+      "side": 1,
+      "message": "This turns every version-selection test into a parse-count test as well, and it counts by text while the cache is keyed by name and version. A future test storing the same module text under its revision and its openconfig-version would fail here although the code is right. Could the parse-once check stay in the three dedicated tests, which already assert it, instead of running after every test?",
+      "revId": "ede5b6bf69868ba73d581a0e85fbcbb0028c6a8c",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "084a895c_363e3b9b",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/SchemaVersionResolutionTest.java",
+        "patchSetId": 3
+      },
+      "lineNbr": 748,
+      "author": {
+        "id": 8324
+      },
+      "writtenOn": "2026-12-03T08:50:42Z",
+      "side": 1,
+      "message": "use .formatted()",
+      "revId": "ede5b6bf69868ba73d581a0e85fbcbb0028c6a8c",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
