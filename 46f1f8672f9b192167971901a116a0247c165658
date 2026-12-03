@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "6df1e607_325165f5",
+        "filename": "modules/gnmi-test/src/test/java/org/opendaylight/gnmi/test/gnmi/AuthenticationTest.java",
+        "patchSetId": 21
+      },
+      "lineNbr": 54,
+      "author": {
+        "id": 8324
+      },
+      "writtenOn": "2026-12-03T11:12:05Z",
+      "side": 1,
+      "message": "If a resource is renamed or missing, getResource() returns null and getPath() throws a NPE inside the class\u0027s static initialiser. JUnit then reports ExceptionInInitializerError for the first test and NoClassDefFoundError for the rest, which is confusing and ugly. Use requireNonNull() or similar so it can log what is actually missing. Maybe inside the helper I mentioned in the comment in GnmiCertificatesTest. Plus with the helper we would get rid of these copy-paste \"X.class.getResource(\"/…\").getPath()\" which is repeared like 20 times.",
+      "revId": "46f1f8672f9b192167971901a116a0247c165658",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "5e13ff5e_802c17a2",
+        "filename": "modules/gnmi-test/src/test/java/org/opendaylight/gnmi/test/gnmi/rcgnmi/GnmiCertificatesTest.java",
+        "patchSetId": 21
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 8324
+      },
+      "writtenOn": "2026-12-03T11:12:05Z",
+      "side": 1,
+      "message": "URL.getPath() keeps URL escapes, so a checkout under \"my projects\" or a folder with a non-ASCII letter yields a path like my%20projects/... that does not exist, and on Windows Path.of(\"/C:/...\") throws. That breaks Maven runs that worked with the old relative paths. Could all the new call sites use Path.of(getResource(...).toURI()), as getResource() at line 355 of this file already does, perhaps through one small helper per module?",
+      "revId": "46f1f8672f9b192167971901a116a0247c165658",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
