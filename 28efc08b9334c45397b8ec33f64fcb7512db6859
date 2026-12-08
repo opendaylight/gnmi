@@ -105,6 +105,24 @@
       "parentUuid": "58cb913c_7d99ca86",
       "revId": "28efc08b9334c45397b8ec33f64fcb7512db6859",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f7779148_fcb2b30d",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/resources/ResourceLoader.java",
+        "patchSetId": 7
+      },
+      "lineNbr": 20,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-08T10:27:44Z",
+      "side": 1,
+      "message": "PS23 adds one small resourcePath() helper per module which the tests use instead of calling Class.getResource() directly. ResourceLoader stays removed and FileUtils is unchanged.",
+      "parentUuid": "c28ea683_b5d9c097",
+      "revId": "28efc08b9334c45397b8ec33f64fcb7512db6859",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
