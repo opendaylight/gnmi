@@ -18,6 +18,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "1dc3e4ef_15d411f8",
+        "filename": "modules/gnmi-test/src/test/java/org/opendaylight/gnmi/test/gnmi/AuthenticationTest.java",
+        "patchSetId": 21
+      },
+      "lineNbr": 54,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-08T06:59:50Z",
+      "side": 1,
+      "message": "Each module now has one small resourcePath() helper (TestResources in gnmi-sb and the simulator, TestUtils in gnmi-test), and all the X.class.getResource(\"/…\").getPath() call sites use it. \u0026missing resource now fails with \"Test resource not found: /…\" instead of a bare NPE",
+      "parentUuid": "6df1e607_325165f5",
+      "revId": "46f1f8672f9b192167971901a116a0247c165658",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "5e13ff5e_802c17a2",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-03T11:12:05Z",
       "side": 1,
       "message": "URL.getPath() keeps URL escapes, so a checkout under \"my projects\" or a folder with a non-ASCII letter yields a path like my%20projects/... that does not exist, and on Windows Path.of(\"/C:/...\") throws. That breaks Maven runs that worked with the old relative paths. Could all the new call sites use Path.of(getResource(...).toURI()), as getResource() at line 355 of this file already does, perhaps through one small helper per module?",
+      "revId": "46f1f8672f9b192167971901a116a0247c165658",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c1271c13_4cef80c4",
+        "filename": "modules/gnmi-test/src/test/java/org/opendaylight/gnmi/test/gnmi/rcgnmi/GnmiCertificatesTest.java",
+        "patchSetId": 21
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-08T06:59:50Z",
+      "side": 1,
+      "message": "The helper converts the URL with Path.of(url.toURI()), as getResource() at line 355 does, so paths with spaces, non-ASCII characters or Windows drive letters work.",
+      "parentUuid": "5e13ff5e_802c17a2",
       "revId": "46f1f8672f9b192167971901a116a0247c165658",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
