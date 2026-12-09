@@ -16,6 +16,24 @@
       "message": "This drops every cached context on any model change, even an unrelated upload. Connected devices keep the old context, so devices with the same capabilities that connect afterwards build and hold a second identical copy, one more per upload. Could we drop only the entries whose resolved model names include a changed model, or at least note this memory trade-off in the commit message and user guide?",
       "revId": "ee04463da4824e1180f7a34a437935b1fc08df74",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ae37a2b9_ee2e6ea2",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 2
+      },
+      "lineNbr": 700,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-09T11:05:15Z",
+      "side": 1,
+      "message": "Only schema contexts built from a changed model are discarded now",
+      "parentUuid": "f0520535_d8f7bfa7",
+      "revId": "ee04463da4824e1180f7a34a437935b1fc08df74",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
