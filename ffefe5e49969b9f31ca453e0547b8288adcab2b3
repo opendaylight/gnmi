@@ -71,6 +71,23 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "3d420df2_73d5ed8c",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 57,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T16:10:24Z",
+      "side": 1,
+      "message": "comments with small letters, please",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "986cdbe0_b83c651d",
         "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
         "patchSetId": 39
@@ -167,6 +184,23 @@
       "writtenOn": "2026-12-14T15:35:54Z",
       "side": 1,
       "message": "Running this on directExecutor() is the right fix, but it is a separate bug fix that is already on the stable branches. 4.0.x and 3.0.x run this filter on executorService, and on 4.0.x SchemaContextHolderImpl blocks on it from the same gNMI pool, so it can starve there too.\n\nPlease move it into its own commit before this one: only executorService -\u003e MoreExecutors.directExecutor(), keeping the Optional return type. That commit can then be backported to 4.0.x and 3.0.x, keeping the now unused constructor parameter there so the API does not break. Changing the signature and removing the parameter stay in this master-only commit.\n\nIf you would rather not split it, please open a JIRA for the backport.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e865a240_4cfee17e",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/TestYangDataStoreService.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 30,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T16:10:24Z",
+      "side": 1,
+      "message": "do we need linked?",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
