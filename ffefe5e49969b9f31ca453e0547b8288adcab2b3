@@ -1,0 +1,157 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "01b46fc7_3d9a163b",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 7,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "The subject should be in the imperative mood and name what changes. The yang loader itself does not change. Suggestion: \"Use backwards compatible stored model versions\".",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "51d01273_eabca7ad",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 20,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "This paragraph lists every resolution rule. The rules belong in the Javadoc of findCompatibleModel(), readSubmodule() and readDependencyModels(), where most of them already are. Please keep the commit message to why: what failed before, why the new behaviour is stricter, and the API change.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "837d8f94_8a25b585",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 51,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "Please mention the known limitations and their follow-ups, for example:\n\n  Known limitations are tracked in GNMI-45 (repeated parsing), GNMI-46\n  (stale schema context cache) and GNMI-47 (move to SharedSchemaRepository).",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "d02b0f6a_70afccf0",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 54,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "This class grows to about 920 lines and does three jobs: version parsing and compatibility, finding dependencies through IR, and retrying with lower versions. VersionCompatibilityTest also calls its package-private static methods.\n\nUnder GNMI-47 the version selection is the part that stays in gNMI. Please move VersionScheme, schemeOf(), parseSemVer(), parseRevision(), compareVersions() and isBackwardsCompatible() into a small final package-private class (for example ModelVersions) and test that class directly. GNMI-47 then keeps that class and replaces the rest.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "986cdbe0_b83c651d",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 60,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "Nit: continuation indentation is mixed in the new code (8 spaces here and in DEPENDENCY_ORDER, 4 in HIGHEST_VERSION_FIRST and the stream chains). Please use one style.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "b905d05e_0c4cbed3",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 209,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "Each call reads the whole GnmiYangModels container, including every stored body, and filters it by name. One getSchemaContext() call can do this many times: for every capability without a version, every submodule, every version that is not stored exactly, and again on each restart and each lower-version attempt.\n\nGNMI-45 only covers parsing. Please either read each name once per resolution (for example a map in Resolution), or add this to GNMI-45\u0027s scope.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "53955bab_27f984e8",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 763,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "This depends on a yangtools implementation detail: DefaultYangParser.decodeReactorException() wraps the ReactorException as the cause and has a FIXME to change that. This is also the only reason for the new yang-parser-spi dependency.\n\nFine as a stopgap until GNMI-47 replaces this with SharedEffectiveModelContextFactory\u0027s drop-and-retry, but please add a comment saying it is best-effort and points to GNMI-47. If yangtools changes the wrapping, no model would be treated as involved anymore and the lower-version retry would silently stop.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "4dd8c11d_2fb495b4",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/yangstore/impl/YangDataStoreServiceImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "Nit: since the constructor changes anyway, add requireNonNull(dataBroker).",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "d7cdcb8d_27165a04",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/yangstore/impl/YangDataStoreServiceImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 83,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T15:35:54Z",
+      "side": 1,
+      "message": "Running this on directExecutor() is the right fix, but it is a separate bug fix that is already on the stable branches. 4.0.x and 3.0.x run this filter on executorService, and on 4.0.x SchemaContextHolderImpl blocks on it from the same gNMI pool, so it can starve there too.\n\nPlease move it into its own commit before this one: only executorService -\u003e MoreExecutors.directExecutor(), keeping the Optional return type. That commit can then be backported to 4.0.x and 3.0.x, keeping the now unused constructor parameter there so the API does not break. Changing the signature and removing the parameter stay in this master-only commit.\n\nIf you would rather not split it, please open a JIRA for the backport.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    }
+  ]
+}
