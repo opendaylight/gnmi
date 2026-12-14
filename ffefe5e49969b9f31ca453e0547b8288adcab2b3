@@ -105,6 +105,23 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "192d01bf_19a96bbb",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 699,
+      "author": {
+        "id": 8144
+      },
+      "writtenOn": "2026-12-14T16:00:32Z",
+      "side": 1,
+      "message": "I would drop the lower-version retry from this change:\n\n* It is not part of GNMI-14, which is about using backwards compatible versions when a version is requested. Without it, a model requested without a version is still better off than before: before, several stored versions meant the model was missing, and now the highest one is used.\n* It is a heuristic. Only one model is lowered at a time while all the others stay at their highest version, so a failure that needs two models lowered together is never fixed. The limit of 10 is arbitrary, and the tests (1.0.0 to 1.10.0 vs. 1.11.0) only pin that number down.\n* It is expensive. Each attempt reads all the models again and builds a full EffectiveModelContext, so a device whose schema cannot be built costs up to 11 full builds, blocking a gNMI executor thread. A failure is not cached, so every reconnect pays that again.\n* The result depends on the order of the attempts, not on anything the device reported, and the fallback is only logged at INFO. A device can end up mounted with an older model than expected, and nothing on the node shows it.\n* It needs failedModelsOf()/isInvolved(), which rely on the parser wrapping ReactorException as the cause (DefaultYangParser.decodeReactorException() has a FIXME about it), and that is the only reason for the new yang-parser-spi dependency.\n\nWithout it, the highest stored version is used and a failure is reported with its reason. The user guide already describes the way out: force-capabilities, or upload the matching model. That also removes buildSchemaWithLowerVersions(), failedModelsOf(), isInvolved(), dependencyNamesOf(), VersionlessModels.lowerable, MAX_LOWER_VERSION_ATTEMPTS and the yang-parser-spi dependency.\n\nIf a real device needs this, let\u0027s handle it in a follow-up, ideally as part of GNMI-47, where SharedEffectiveModelContextFactory already does the dependency resolution and retry.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "53955bab_27f984e8",
         "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
         "patchSetId": 39
