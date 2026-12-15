@@ -18,6 +18,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "60f53e2f_673d9478",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 7,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "01b46fc7_3d9a163b",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "51d01273_eabca7ad",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-14T15:35:54Z",
       "side": 1,
       "message": "This paragraph lists every resolution rule. The rules belong in the Javadoc of findCompatibleModel(), readSubmodule() and readDependencyModels(), where most of them already are. Please keep the commit message to why: what failed before, why the new behaviour is stricter, and the API change.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c521e790_78674edf",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 20,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "51d01273_eabca7ad",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
@@ -52,6 +88,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "e4c75411_37f95eb2",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 39
+      },
+      "lineNbr": 51,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "837d8f94_8a25b585",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "d02b0f6a_70afccf0",
@@ -65,6 +119,24 @@
       "writtenOn": "2026-12-14T15:35:54Z",
       "side": 1,
       "message": "This class grows to about 920 lines and does three jobs: version parsing and compatibility, finding dependencies through IR, and retrying with lower versions. VersionCompatibilityTest also calls its package-private static methods.\n\nUnder GNMI-47 the version selection is the part that stays in gNMI. Please move VersionScheme, schemeOf(), parseSemVer(), parseRevision(), compareVersions() and isBackwardsCompatible() into a small final package-private class (for example ModelVersions) and test that class directly. GNMI-47 then keeps that class and replaces the rest.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "c9404ada_e9f6dfd5",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 54,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "d02b0f6a_70afccf0",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
@@ -86,6 +158,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "af2fed64_fffd190b",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 57,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "3d420df2_73d5ed8c",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "986cdbe0_b83c651d",
@@ -99,6 +189,24 @@
       "writtenOn": "2026-12-14T15:35:54Z",
       "side": 1,
       "message": "Nit: continuation indentation is mixed in the new code (8 spaces here and in DEPENDENCY_ORDER, 4 in HIGHEST_VERSION_FIRST and the stream chains). Please use one style.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f808b413_27095c4f",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 60,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "986cdbe0_b83c651d",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
@@ -120,6 +228,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "d92cb3c6_74ad5eb6",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 209,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done in GNMI-45",
+      "parentUuid": "b905d05e_0c4cbed3",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "192d01bf_19a96bbb",
@@ -133,6 +259,24 @@
       "writtenOn": "2026-12-14T16:00:32Z",
       "side": 1,
       "message": "I would drop the lower-version retry from this change:\n\n* It is not part of GNMI-14, which is about using backwards compatible versions when a version is requested. Without it, a model requested without a version is still better off than before: before, several stored versions meant the model was missing, and now the highest one is used.\n* It is a heuristic. Only one model is lowered at a time while all the others stay at their highest version, so a failure that needs two models lowered together is never fixed. The limit of 10 is arbitrary, and the tests (1.0.0 to 1.10.0 vs. 1.11.0) only pin that number down.\n* It is expensive. Each attempt reads all the models again and builds a full EffectiveModelContext, so a device whose schema cannot be built costs up to 11 full builds, blocking a gNMI executor thread. A failure is not cached, so every reconnect pays that again.\n* The result depends on the order of the attempts, not on anything the device reported, and the fallback is only logged at INFO. A device can end up mounted with an older model than expected, and nothing on the node shows it.\n* It needs failedModelsOf()/isInvolved(), which rely on the parser wrapping ReactorException as the cause (DefaultYangParser.decodeReactorException() has a FIXME about it), and that is the only reason for the new yang-parser-spi dependency.\n\nWithout it, the highest stored version is used and a failure is reported with its reason. The user guide already describes the way out: force-capabilities, or upload the matching model. That also removes buildSchemaWithLowerVersions(), failedModelsOf(), isInvolved(), dependencyNamesOf(), VersionlessModels.lowerable, MAX_LOWER_VERSION_ATTEMPTS and the yang-parser-spi dependency.\n\nIf a real device needs this, let\u0027s handle it in a follow-up, ideally as part of GNMI-47, where SharedEffectiveModelContextFactory already does the dependency resolution and retry.",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f49e733e_d306ed69",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 699,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done - removed - highest stored version is used",
+      "parentUuid": "192d01bf_19a96bbb",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
@@ -154,6 +298,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "250c70a3_8f22bb19",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/impl/SchemaContextHolderImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 763,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Not needed anymore",
+      "parentUuid": "53955bab_27f984e8",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "4dd8c11d_2fb495b4",
@@ -167,6 +329,24 @@
       "writtenOn": "2026-12-14T15:35:54Z",
       "side": 1,
       "message": "Nit: since the constructor changes anyway, add requireNonNull(dataBroker).",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "71130fb2_75057c76",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/yangstore/impl/YangDataStoreServiceImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 37,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "4dd8c11d_2fb495b4",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
@@ -188,6 +368,24 @@
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "fa96dc93_fdc1816d",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/yangstore/impl/YangDataStoreServiceImpl.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 83,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "Split into patch before this change",
+      "parentUuid": "d7cdcb8d_27165a04",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "e865a240_4cfee17e",
@@ -201,6 +399,24 @@
       "writtenOn": "2026-12-14T16:10:24Z",
       "side": 1,
       "message": "do we need linked?",
+      "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "6a0009f0_36bbcec7",
+        "filename": "modules/gnmi-sb/src/test/java/org/opendaylight/gnmi/southbound/schema/TestYangDataStoreService.java",
+        "patchSetId": 39
+      },
+      "lineNbr": 30,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-15T12:31:34Z",
+      "side": 1,
+      "message": "No",
+      "parentUuid": "e865a240_4cfee17e",
       "revId": "ffefe5e49969b9f31ca453e0547b8288adcab2b3",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
