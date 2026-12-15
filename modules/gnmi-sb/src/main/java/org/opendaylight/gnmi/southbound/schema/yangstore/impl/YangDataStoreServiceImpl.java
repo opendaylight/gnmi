@@ -9,6 +9,7 @@ package org.opendaylight.gnmi.southbound.schema.yangstore.impl;
 
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
+import com.google.common.util.concurrent.MoreExecutors;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,11 +35,15 @@ public class YangDataStoreServiceImpl implements YangDataStoreService {
     private static final Logger LOG = LoggerFactory.getLogger(YangDataStoreServiceImpl.class);
 
     private final DataBroker dataBroker;
-    private final ExecutorService executorService;
 
+    /**
+     * Creates the service.
+     *
+     * @param dataBroker data broker holding the stored models
+     * @param executorService not used anymore, the read models are filtered on the thread completing the read
+     */
     public YangDataStoreServiceImpl(final DataBroker dataBroker, final ExecutorService executorService) {
         this.dataBroker = dataBroker;
-        this.executorService = executorService;
     }
 
     @Override
@@ -96,7 +101,9 @@ public class YangDataStoreServiceImpl implements YangDataStoreService {
                 }
                 return Optional.empty();
 
-            }, executorService);
+            // cheap filter, run it directly, callers block on the result from the gNMI pool, so queueing it on that
+            // same pool can starve it
+            }, MoreExecutors.directExecutor());
         }
     }
 
