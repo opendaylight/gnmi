@@ -22,6 +22,30 @@
       },
       "revId": "63a0e4550678114fa2efacf809604f5e3f593d8e",
       "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "2683a3aa_06fdfc4f",
+        "filename": "modules/gnmi-sb/src/main/java/org/opendaylight/gnmi/southbound/schema/yangstore/impl/YangModelsChangeListener.java",
+        "patchSetId": 8
+      },
+      "lineNbr": 40,
+      "author": {
+        "id": 9229
+      },
+      "writtenOn": "2026-12-17T08:43:58Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "240586c9_7fca7b88",
+      "range": {
+        "startLine": 40,
+        "startChar": 62,
+        "endLine": 40,
+        "endChar": 71
+      },
+      "revId": "63a0e4550678114fa2efacf809604f5e3f593d8e",
+      "serverId": "7fc14799-209e-464c-9743-7a06c2c21a81"
     }
   ]
 }
